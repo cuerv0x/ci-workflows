@@ -11,7 +11,7 @@ language checks, security scans and a pull request size guard, all maintained he
 |---|---|---|
 | `package.json` | `node.yml` | install, then the `lint`, `typecheck`, `test` and `build` scripts that exist |
 | `pyproject.toml` or `requirements.txt` | `python.yml` | install with uv, byte-compile, Ruff when configured, pytest when test files exist |
-| `Cargo.toml` | `rust.yml` | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` |
+| `Cargo.toml` | `rust.yml` | `cargo fmt --check`, `cargo clippy` (warnings reported, not fatal), `cargo test` |
 | always | `security.yml` | Gitleaks over the history, Trivy filesystem scan |
 | pull requests | `pr-size-guard.yml` | fails above 40 changed files |
 
@@ -41,6 +41,7 @@ The caller can pass inputs to `ci.yml`:
 |---|---|---|
 | `working-directory` | `.` | where the language manifests are |
 | `security` | `true` | run Gitleaks and Trivy |
+| `clippy-deny-warnings` | `false` | fail Rust projects on Clippy warnings |
 | `max-changed-files` | `40` | pull request size limit |
 
 ## Changing a workflow

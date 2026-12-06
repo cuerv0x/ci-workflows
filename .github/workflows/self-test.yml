@@ -26,6 +26,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       working-directory: fixtures/rust
+      clippy-deny-warnings: true
 
   node:
     permissions:

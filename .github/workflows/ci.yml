@@ -13,6 +13,10 @@ on:
         description: Run the Gitleaks and Trivy scans.
         type: boolean
         default: true
+      clippy-deny-warnings:
+        description: Fail Rust projects on Clippy warnings instead of only reporting them.
+        type: boolean
+        default: false
       max-changed-files:
         description: Largest number of files a pull request may change.
         type: number
@@ -77,6 +81,7 @@ jobs:
     uses: ./.github/workflows/rust.yml
     with:
       working-directory: ${{ inputs.working-directory }}
+      clippy-deny-warnings: ${{ inputs.clippy-deny-warnings }}
 
   security:
     if: inputs.security

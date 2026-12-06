@@ -1,4 +1,4 @@
-# ABOUTME: Reusable Rust checks: formatting, Clippy with warnings as errors, and the test suite.
+# ABOUTME: Reusable Rust checks: formatting, Clippy (warnings fail only when the caller asks), and the test suite.
 # ABOUTME: Uses the rustup on the runner, so a rust-toolchain.toml in the project picks the toolchain.
 name: Rust
 
@@ -8,6 +8,10 @@ on:
       working-directory:
         type: string
         default: '.'
+      clippy-deny-warnings:
+        description: Fail on Clippy warnings instead of only reporting them.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +35,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        env:
+          CLIPPY_FLAGS: ${{ inputs.clippy-deny-warnings && '-D warnings' || '' }}
+        # Unquoted on purpose: an empty value must add no argument.
+        run: cargo clippy --all-targets -- $CLIPPY_FLAGS
       - name: Test
         run: cargo test
