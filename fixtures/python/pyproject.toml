@@ -1,0 +1,17 @@
+# ABOUTME: Minimal Python project the self test runs the shared Python workflow against.
+# ABOUTME: Configures Ruff so the lint step runs instead of being skipped.
+[project]
+name = "ci-workflows-fixture"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sample"]
+
+[tool.ruff]
+line-length = 100
