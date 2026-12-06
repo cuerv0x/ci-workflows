@@ -1,0 +1,60 @@
+# ABOUTME: Reusable Node checks: installs with the package manager the lockfile names, then runs the lint,
+# ABOUTME: typecheck, test and build scripts that package.json defines. Scripts that are absent are skipped.
+name: Node
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: '.'
+      node-version:
+        type: string
+        default: 'lts/*'
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ] || [ -f yarn.lock ]; then
+            # Node 25 and later no longer ship Corepack.
+            npm install --global corepack
+            corepack enable
+          fi
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile --ignore-scripts
+          elif [ -f yarn.lock ]; then
+            yarn install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci --ignore-scripts
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+      - name: Lint
+        run: npm run --if-present lint
+      - name: Typecheck
+        run: npm run --if-present typecheck
+      - name: Test
+        run: |
+          # `npm init` writes a placeholder test script that always exits 1.
+          if node -e 'const s = require("./package.json").scripts || {}; process.exit(s.test && !s.test.includes("no test specified") ? 0 : 1)'; then
+            npm test
+          else
+            echo "::notice::No test script in package.json; skipping tests."
+          fi
+      - name: Build
+        run: npm run --if-present build

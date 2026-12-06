@@ -1,0 +1,7 @@
+# ABOUTME: Minimal Rust crate the self test runs the shared Rust workflow against.
+# ABOUTME: Has no dependencies, so the checks need no network beyond the toolchain.
+[package]
+name = "ci-workflows-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false

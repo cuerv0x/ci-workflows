@@ -1,0 +1,71 @@
+# ABOUTME: Reusable pull request size guard: fails a pull request that changes more files than the limit
+# ABOUTME: and warns once it passes three quarters of it. Counted against the branch the PR targets.
+name: Pull request size guard
+
+on:
+  workflow_call:
+    inputs:
+      max-changed-files:
+        type: number
+        default: 40
+
+permissions:
+  pull-requests: read
+
+jobs:
+  file-count:
+    name: PR file count
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce changed-file limit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MAX_FILES: ${{ inputs.max-changed-files }}
+        with:
+          script: |
+            const MAX_FILES = Number(process.env.MAX_FILES);
+            if (!Number.isSafeInteger(MAX_FILES) || MAX_FILES < 1) {
+              core.setFailed(`max-changed-files must be a positive integer (got: ${process.env.MAX_FILES}).`);
+              return;
+            }
+            const WARNING_FILES = Math.floor(MAX_FILES * 0.75);
+
+            const { owner, repo } = context.repo;
+            const pull_number = context.issue.number;
+            const { data: pull } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number,
+            });
+
+            const changed = pull.changed_files;
+            if (!Number.isSafeInteger(changed) || changed < 0) {
+              core.setFailed('Could not determine the pull request changed-file count.');
+              return;
+            }
+
+            await core.summary
+              .addHeading('Pull request file-count policy')
+              .addTable([
+                [{ data: 'Metric', header: true }, { data: 'Value', header: true }],
+                ['Changed files', String(changed)],
+                ['Warning range', `${WARNING_FILES + 1}-${MAX_FILES}`],
+                ['Maximum allowed', String(MAX_FILES)],
+              ])
+              .write();
+
+            if (changed > MAX_FILES) {
+              core.setFailed(
+                `PR #${pull_number} changes ${changed} files (limit: ${MAX_FILES}). ` +
+                'Split the work into smaller, independently reviewable PRs. ' +
+                'Do not remove required tests or documentation to meet the limit.'
+              );
+            } else if (changed > WARNING_FILES) {
+              core.warning(
+                `PR #${pull_number} changes ${changed} files. ` +
+                'Review scope before adding more changes.'
+              );
+            } else {
+              core.info(`PR #${pull_number} passes: ${changed}/${MAX_FILES} changed files.`);
+            }

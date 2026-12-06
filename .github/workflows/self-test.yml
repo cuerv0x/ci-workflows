@@ -1,0 +1,42 @@
+# ABOUTME: Tests this repository: runs the script tests and calls every reusable workflow against the projects
+# ABOUTME: in fixtures/, so a change to a shared workflow is exercised before any other repository picks it up.
+name: Self test
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  scripts:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./scripts/tests/render-caller-test.sh
+
+  # The entry point against the Rust fixture: covers detection, the Rust checks, the scans and the size guard.
+  entry-point:
+    uses: ./.github/workflows/ci.yml
+    with:
+      working-directory: fixtures/rust
+
+  node:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/node.yml
+    with:
+      working-directory: fixtures/node
+
+  python:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python.yml
+    with:
+      working-directory: fixtures/python

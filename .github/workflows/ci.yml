@@ -1,0 +1,93 @@
+# ABOUTME: Entry point other repositories call: detects Node, Python and Rust manifests and runs the matching checks,
+# ABOUTME: plus the secret and vulnerability scans and, on pull requests, the changed-file limit.
+name: Shared CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory that holds package.json, pyproject.toml, requirements.txt or Cargo.toml.
+        type: string
+        default: '.'
+      security:
+        description: Run the Gitleaks and Trivy scans.
+        type: boolean
+        default: true
+      max-changed-files:
+        description: Largest number of files a pull request may change.
+        type: number
+        default: 40
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  detect:
+    name: Detect languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      node: ${{ steps.detect.outputs.node }}
+      python: ${{ steps.detect.outputs.python }}
+      rust: ${{ steps.detect.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for language manifests
+        id: detect
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          has() {
+            for file in "$@"; do
+              if [ -f "$file" ]; then echo true; return; fi
+            done
+            echo false
+          }
+          {
+            echo "node=$(has package.json)"
+            echo "python=$(has pyproject.toml requirements.txt)"
+            echo "rust=$(has Cargo.toml)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  node:
+    needs: detect
+    if: needs.detect.outputs.node == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/node.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+
+  python:
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+
+  rust:
+    needs: detect
+    if: needs.detect.outputs.rust == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/rust.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+
+  security:
+    if: inputs.security
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml
+
+  pr-size:
+    if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/pr-size-guard.yml
+    with:
+      max-changed-files: ${{ inputs.max-changed-files }}
